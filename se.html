@@ -78,6 +78,23 @@
    .dt { margin-left:0; }
    .conf { margin-left:0; }
  }
+ /* The category filter. Sticky so it stays reachable in a long list, and
+    the buttons are real <button>s so they are keyboard-reachable. */
+ .chips { display:flex; flex-wrap:wrap; gap:.4rem; margin:1.5rem 0 .5rem;
+           position:sticky; top:0; z-index:5; padding:.6rem 0;
+           background:linear-gradient(#f7f8fa 70%, rgba(247,248,250,0)); }
+ .chip { font:inherit; font-size:.82rem; cursor:pointer; border-radius:999px;
+          border:1px solid #d2d8e0; background:#fff; color:#3e4c59;
+          padding:.3rem .75rem; line-height:1.3; }
+ .chip:hover { border-color:#9aa5b1; }
+ .chip.on { background:#1f2933; border-color:#1f2933; color:#fff; }
+ .chip .cn { opacity:.6; font-variant-numeric:tabular-nums; }
+ .chip.empty { opacity:.45; }
+ .pick { display:inline-flex; align-items:center; gap:.4rem; font-size:.82rem;
+          color:#52606d; margin-left:auto; }
+ .pick select { font:inherit; font-size:.82rem; padding:.28rem .5rem;
+                 border-radius:999px; border:1px solid #d2d8e0; background:#fff;
+                 color:#3e4c59; max-width:17rem; }
 </style></head><body><div class="mark" aria-hidden="true"></div>
 <div class="wrap">
 <img class="brand" alt="Accelerate 79ers">
@@ -283,4 +300,70 @@
     <div class="ev"><span class="ev-k">ipo registration</span><span class="ev-q">&ldquo;<mark>is contemplating an initial public offering of the Company’s or the Parent Company’s common stock, or entering into a binding</mark>&rdquo;</span></div>
     <div class="why">Starton&#x27;s S-1/A language only states it is &#x27;contemplating&#x27; an IPO, indicating a shell-like or pre-operational registrant rather than an active go-public program.</div>
   </div>
+<script>
+(function () {
+  var secs  = [].slice.call(document.querySelectorAll('section[data-cat]'));
+  var chips = [].slice.call(document.querySelectorAll('.chip'));
+  var sel   = document.getElementById('industry');
+  var cards = [].slice.call(document.querySelectorAll('.card'));
+  var cat = 'all', ind = 'all';
+
+  // The industry list is built from the cards themselves, so the dropdown can
+  // never offer something the page does not contain. "Not classified" is kept
+  // and sorted last rather than hidden: a reader should be able to see the
+  // rows EDGAR has not classified, not silently lose them.
+  var names = {};
+  cards.forEach(function (c) {
+    var v = c.getAttribute('data-industry') || 'Not classified';
+    names[v] = (names[v] || 0) + 1;
+  });
+  Object.keys(names).sort(function (a, b) {
+    if (a === 'Not classified') return 1;
+    if (b === 'Not classified') return -1;
+    return names[b] - names[a] || a.localeCompare(b);
+  }).forEach(function (n) {
+    var o = document.createElement('option');
+    o.value = n; o.textContent = n + ' (' + names[n] + ')';
+    sel.appendChild(o);
+  });
+
+  function matches(c) {
+    return ind === 'all' || (c.getAttribute('data-industry') || 'Not classified') === ind;
+  }
+
+  function apply() {
+    var counts = {}, total = 0;
+    secs.forEach(function (sec) {
+      var n = 0;
+      [].slice.call(sec.querySelectorAll('.card')).forEach(function (c) {
+        var ok = matches(c);
+        c.hidden = !ok;
+        if (ok) n++;
+      });
+      counts[sec.getAttribute('data-cat')] = n;
+      total += n;
+      // A section is shown when its category is picked AND the chosen
+      // industry leaves something in it.
+      sec.hidden = !((cat === 'all' || sec.getAttribute('data-cat') === cat) && n > 0);
+    });
+    chips.forEach(function (c) {
+      var pick = c.getAttribute('data-pick');
+      var n = pick === 'all' ? total : (counts[pick] || 0);
+      var slot = c.querySelector('.cn');
+      if (slot) slot.textContent = n;
+      // Counts follow the industry choice, so a chip never promises rows that
+      // the current industry filter has already removed.
+      c.classList.toggle('empty', pick !== 'all' && n === 0);
+      c.disabled = (pick !== 'all' && n === 0);
+      c.classList.toggle('on', pick === cat);
+    });
+  }
+
+  chips.forEach(function (c) {
+    c.addEventListener('click', function () { cat = c.getAttribute('data-pick'); apply(); });
+  });
+  sel.addEventListener('change', function () { ind = sel.value; apply(); });
+  apply();
+})();
+</script>
 </div></body></html>
